@@ -63,7 +63,21 @@ gh issue create \
 | `docs` | `documentation` |
 | `design` / `style` | `ui` |
 
-### Step 3 — 커밋
+### Step 3 — 브랜치 생성 및 커밋
+
+#### 3-1. 브랜치 생성 (절대 생략 불가)
+
+현재 브랜치가 `main`이면 반드시 작업 브랜치를 먼저 만든다.
+브랜치 없이 커밋하면 PR 생성 자체가 불가능하다.
+
+```bash
+git branch --show-current              # main이면 →
+git checkout -b type/#이슈번호-short-description
+```
+
+예시: `chore/#27-add-branch-step-to-ship`, `feat/#30-survey-form`
+
+#### 3-2. 커밋
 
 미커밋 변경사항이 있을 때만 실행. 이미 커밋된 경우 스킵.
 
