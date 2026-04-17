@@ -23,7 +23,7 @@ Supabase (PostgreSQL)
 | 파일 | 역할 |
 |------|------|
 | `shared/api/coreFetch.ts` | 모든 fetch의 기반. AbortController 타임아웃(10초), 에러 파싱 |
-| `shared/api/bffFetch.ts` | 클라이언트→BFF 호출. 401 시 `/api/auth/refresh` 자동 재시도 |
+| `shared/api/bffFetch.ts` | 클라이언트→BFF 호출. 401 시 `/api/auth/refresh` 자동 재시도 (실패해도 강제 리다이렉트 없음) |
 | `shared/api/supabaseFetch.ts` | BFF→Supabase. `apikey` + `Authorization: Bearer {SECRET_KEY}` 주입 |
 | `shared/api/kakaoFetch.ts` | BFF→카카오. `kauthFetch`(토큰 교환) / `kapiFetch`(유저 정보·로그아웃) |
 | `shared/api/createAuthorizedRoute.ts` | BFF Route Handler HOF. session JWT 검증 후 `userId` 컨텍스트 주입 |
@@ -71,6 +71,7 @@ Supabase (PostgreSQL)
 | `POST /api/auth/refresh` | 카카오 토큰 갱신 + session JWT 재발급 |
 | `POST /api/auth/logout` | 카카오 세션 무효화 + 쿠키 삭제 |
 | `GET /api/users/me` | 로그인 유저 정보 조회 |
+| `POST /api/profiles` | 설문 결과 프로필 upsert (`on_conflict=user_id`) |
 
 ---
 
@@ -122,6 +123,12 @@ if (!user) return <GuestView />;
 
 `useCurrentUser` → `GET /api/users/me` → `supabaseFetch` → Supabase users 테이블
 
+로그아웃은 `useLogout` 훅을 사용한다. 성공 시 `currentUser` 쿼리 캐시를 즉시 null로 초기화 후 `/`로 이동한다.
+
+```ts
+const { mutate: logout, isPending } = useLogout();
+```
+
 ---
 
 ## 환경 변수
@@ -138,8 +145,9 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 
 ---
 
-## middleware.ts
+## proxy.ts (구 middleware.ts)
 
+Next.js 16부터 `middleware.ts` → `proxy.ts`, 함수명 `middleware` → `proxy`로 변경됐다.
 `/profile`, `/survey` 접근 시 `session` 쿠키의 JWT를 검증한다.
 만료·위변조 시 `/`로 redirect한다.
 
