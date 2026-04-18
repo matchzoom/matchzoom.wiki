@@ -27,6 +27,7 @@ Supabase (PostgreSQL)
 | `shared/api/supabaseFetch.ts` | BFF→Supabase. `apikey` + `Authorization: Bearer {SECRET_KEY}` 주입 |
 | `shared/api/kakaoFetch.ts` | BFF→카카오. `kauthFetch`(토큰 교환) / `kapiFetch`(유저 정보·로그아웃) |
 | `shared/api/createAuthorizedRoute.ts` | BFF Route Handler HOF. session JWT 검증 후 `userId` 컨텍스트 주입 |
+| `shared/api/openAiFetch.ts` | BFF→OpenAI. `coreFetch` 기반, JSON mode, 30초 타임아웃 |
 
 ---
 
@@ -73,6 +74,7 @@ Supabase (PostgreSQL)
 | `GET /api/users/me` | 로그인 유저 정보 조회 |
 | `GET /api/profiles` | 로그인 유저 프로필 조회 |
 | `POST /api/profiles` | 설문 결과 프로필 upsert (`on_conflict=user_id`) |
+| `POST /api/match` | AI 직업 매칭 생성 (strategy 파라미터로 프롬프트 분기) |
 
 ---
 
@@ -141,6 +143,7 @@ KAKAO_REST_API_KEY=
 KAKAO_CLIENT_SECRET=
 KAKAO_REDIRECT_URI=http://localhost:3000/api/oauth/kakao/callback
 SESSION_SECRET=             # openssl rand -base64 32
+OPENAI_API_KEY=             # 서버 전용 — AI 매칭
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
@@ -151,6 +154,62 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 Next.js 16부터 `middleware.ts` → `proxy.ts`, 함수명 `middleware` → `proxy`로 변경됐다.
 `/profile`, `/survey` 접근 시 `session` 쿠키의 JWT를 검증한다.
 만료·위변조 시 `/`로 redirect한다.
+
+---
+
+## AI 직업 매칭 (POST /api/match)
+
+프로필 데이터를 OpenAI에 보내서 직업 성향 분석 결과를 생성한다.
+
+### 요청 흐름
+
+```
+Client → bffFetch('/match', POST { strategy })
+  → BFF Route Handler
+    → profiles 조회 (supabaseFetch)
+    → 전략별 프롬프트 빌드 (strategy.buildMessages)
+    → OpenAI 호출 (openAiFetch)
+    → Zod 응답 검증
+    → match_results upsert
+```
+
+### 전략 패턴
+
+4명(우석/유진/아름/지현)이 각자 프롬프트를 작성하는 구조.
+
+```
+src/features/match/strategies/
+├── types.ts              ← 공통 인터페이스 (MatchStrategy)
+├── wooseokStrategy.ts    ← 우석
+├── yujinStrategy.ts      ← 유진
+├── areumStrategy.ts      ← 아름
+└── jihyunStrategy.ts     ← 지현
+```
+
+`MatchStrategy` 인터페이스:
+```ts
+type MatchStrategy = {
+  name: string;
+  buildMessages: (profile: Profile) => { system: string; user: string };
+};
+```
+
+### AI 응답 형식
+
+```json
+{
+  "radar_chart": { "repetition": 85, "interpersonal": 40, "physical": 60, "hand_detail": 90, "env_sensitivity": 70 },
+  "summary_text": "한 줄 성향 요약",
+  "top3_jobs": [
+    { "rank": 1, "job_name": "직종명", "match_pct": 92, "fit_level": "잘 맞아요" }
+  ]
+}
+```
+
+레이더 차트 5축: 반복 작업 / 대인관계 / 신체 활동 / 세밀한 손작업 / 환경 민감도 (각 0~100).
+fit_level: `잘 맞아요` / `도전해볼 수 있어요` / `힘들 수 있어요`.
+
+작업 가이드 → `docs/AI_match_guide.md`
 
 ---
 
