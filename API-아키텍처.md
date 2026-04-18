@@ -71,6 +71,7 @@ Supabase (PostgreSQL)
 | `POST /api/auth/refresh` | 카카오 토큰 갱신 + session JWT 재발급 |
 | `POST /api/auth/logout` | 카카오 세션 무효화 + 쿠키 삭제 |
 | `GET /api/users/me` | 로그인 유저 정보 조회 |
+| `GET /api/profiles` | 로그인 유저 프로필 조회 |
 | `POST /api/profiles` | 설문 결과 프로필 upsert (`on_conflict=user_id`) |
 
 ---
