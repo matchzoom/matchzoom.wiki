@@ -74,7 +74,8 @@ Supabase (PostgreSQL)
 | `GET /api/users/me` | 로그인 유저 정보 조회 |
 | `GET /api/profiles` | 로그인 유저 프로필 조회 |
 | `POST /api/profiles` | 설문 결과 프로필 upsert (`on_conflict=user_id`) |
-| `POST /api/match` | AI 직업 매칭 생성 (strategy 파라미터로 프롬프트 분기) |
+| `GET /api/match` | AI 매칭 결과 조회 (`match_results` 테이블) |
+| `POST /api/match` | AI 직업 매칭 생성 → `match_results` upsert |
 
 ---
 
@@ -157,33 +158,38 @@ Next.js 16부터 `middleware.ts` → `proxy.ts`, 함수명 `middleware` → `pro
 
 ---
 
-## AI 직업 매칭 (POST /api/match)
+## AI 직업 매칭 (/api/match)
 
-프로필 데이터를 OpenAI에 보내서 직업 성향 분석 결과를 생성한다.
+프로필 데이터를 OpenAI에 보내서 직업 성향 분석 결과를 생성하고 `match_results` 테이블에 저장한다.
 
-### 요청 흐름
+### 요청 흐름 (POST)
 
 ```
-Client → bffFetch('/match', POST { strategy })
+Client → bffFetch('/match', POST)
   → BFF Route Handler
     → profiles 조회 (supabaseFetch)
-    → 전략별 프롬프트 빌드 (strategy.buildMessages)
+    → 프롬프트 빌드 (matchStrategy.buildMessages)
     → OpenAI 호출 (openAiFetch)
-    → Zod 응답 검증
-    → match_results upsert
+    → Zod 응답 검증 (AiMatchResponseSchema)
+    → match_results upsert (on_conflict=user_id)
 ```
 
-### 전략 패턴
+### 요청 흐름 (GET)
 
-4명(우석/유진/아름/지현)이 각자 프롬프트를 작성하는 구조.
+```
+Client → bffFetch('/match', GET)
+  → BFF Route Handler
+    → match_results 조회 (supabaseFetch, user_id 필터)
+    → 결과 반환 (없으면 null)
+```
+
+### 단일 전략 구조
 
 ```
 src/features/match/strategies/
-├── types.ts              ← 공통 인터페이스 (MatchStrategy)
-├── wooseokStrategy.ts    ← 우석
-├── yujinStrategy.ts      ← 유진
-├── areumStrategy.ts      ← 아름
-└── jihyunStrategy.ts     ← 지현
+├── types.ts           ← MatchStrategy 인터페이스
+├── matchStrategy.ts   ← 단일 프롬프트 (7단계 파이프라인)
+└── index.ts           ← matchStrategy export
 ```
 
 `MatchStrategy` 인터페이스:
@@ -193,6 +199,13 @@ type MatchStrategy = {
   buildMessages: (profile: Profile) => { system: string; user: string };
 };
 ```
+
+### 설문 제출 → match 자동 실행 흐름
+
+`useSurveyForm.onSubmit()`에서 순서대로 실행한다:
+1. `submitSurvey()` — 프로필 저장 (`isSubmitting: true`)
+2. `generateMatch()` — AI 분석 실행 (`isMatching: true`, 전체화면 LoadingOverlay 표시)
+3. match 완료 → 검사완료 모달 표시
 
 ### AI 응답 형식
 
