@@ -81,6 +81,66 @@ Supabase (PostgreSQL)
 
 ---
 
+## 테스트 계정 (개발용)
+
+카카오 OAuth 없이 즉시 로그인할 수 있는 개발 전용 우회 경로.
+
+### 동작 원리
+
+```
+POST /api/auth/test-login
+  → signSession("0")  ← userId "0" JWT 발급 (Supabase ID는 1부터 시작 → 충돌 없음)
+  → session 쿠키 저장 (카카오 토큰 없음)
+
+이후 BFF 요청
+  → createAuthorizedRoute가 session 검증 → userId = "0" 추출
+  → 각 route 첫 줄에서 조기 반환 (Supabase 미호출)
+```
+
+**인증 레이어**: 진짜 (SESSION_SECRET으로 서명된 JWT)  
+**데이터 레이어**: 완전히 가짜 (Supabase 호출 없음)
+
+### 가짜 데이터 상수 (`shared/utils/testUser.ts`)
+
+| 상수 | 내용 |
+|------|------|
+| `TEST_USER_ID` | `"0"` |
+| `TEST_USER` | nickname: "테스트 계정", isTestUser: true |
+| `TEST_PROFILE` | 경기도, 지체장애 경증, 사무보조·데이터 입력 선호 |
+| `TEST_MATCH` | 사무보조원 88% / 데이터 입력 사무원 82% / 물품 포장원 65% |
+
+### 인터셉트 적용 라우트
+
+| 라우트 | 테스트 계정 동작 |
+|--------|----------------|
+| `GET /api/users/me` | TEST_USER 반환 |
+| `GET /api/profiles` | TEST_PROFILE 반환 |
+| `GET /api/match` | TEST_MATCH 반환 |
+| `GET /api/bookmarks` | 빈 배열 반환 |
+| `POST/DELETE /api/bookmarks` | no-op (Supabase 미호출) |
+
+### 스크랩 제한
+
+테스트 계정으로 스크랩 버튼 클릭 시 "실제 로그인이 필요합니다" ConfirmModal 표시 → "로그인하기" 클릭 시 카카오 로그인으로 이동.  
+`useBookmarkToggle`, `useBookmarkRemove` 두 훅에서 `user.isTestUser` 체크.
+
+### 헤더 버튼 분기
+
+| 상태 | 표시 |
+|------|------|
+| 미로그인 | "테스트 계정으로 로그인" (ghost) + "로그인" (secondary) |
+| 테스트 계정 로그인 | 프로필 아이콘 + "테스트 계정 로그아웃" |
+| 실제 계정 로그인 | 프로필 아이콘 + "로그아웃" |
+
+### 신규 라우트
+
+| 라우트 | 역할 |
+|--------|------|
+| `POST /api/auth/test-login` | userId "0" JWT 발급, session 쿠키 저장 |
+| `POST /api/auth/test-logout` | 쿠키 삭제 (카카오 API 호출 없음) |
+
+---
+
 ## BFF Route Handler 작성 패턴
 
 ```ts
