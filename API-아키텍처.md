@@ -119,10 +119,14 @@ POST /api/auth/test-login
 | `GET /api/bookmarks` | 빈 배열 반환 |
 | `POST/DELETE /api/bookmarks` | no-op (Supabase 미호출) |
 
-### 스크랩 제한
+### 쓰기 작업 차단 패턴
 
-테스트 계정으로 스크랩 버튼 클릭 시 "실제 로그인이 필요합니다" ConfirmModal 표시 → "로그인하기" 클릭 시 카카오 로그인으로 이동.  
-`useBookmarkToggle`, `useBookmarkRemove` 두 훅에서 `user.isTestUser` 체크.
+테스트 계정으로 쓰기 작업 시도 시 "로그인이 필요해요" ConfirmModal 표시 → "로그인하기" 클릭 시 카카오 로그인으로 이동.
+
+| 작업 | 차단 위치 |
+|------|-----------|
+| 북마크 추가·해제 | `useBookmarkToggle`, `useBookmarkRemove` — `user.isTestUser` 체크 |
+| 프로필(검사) 수정 | `ProfileView.handleEdit` — `user.isTestUser` 체크 |
 
 ### 헤더 버튼 분기
 
