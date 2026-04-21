@@ -76,7 +76,7 @@ Supabase (PostgreSQL)
 | `POST /api/profiles` | 설문 결과 프로필 upsert (`on_conflict=user_id`) |
 | `GET /api/match` | AI 매칭 결과 조회 (`match_results` 테이블) |
 | `POST /api/match` | AI 직업 매칭 생성 → `match_results` upsert |
-| `GET /api/job-postings` | 한국장애인고용공단 채용공고 API 프록시. 사용자 프로필 기반 지역 필터 + 점수 정렬 후 최대 20개 반환 |
+| `GET /api/job-postings` | 한국장애인고용공단 채용공고 API 프록시. `regagnName`(주관 센터명) 기반 지역 필터 + 점수 정렬 후 최대 20개 반환 |
 | `GET /api/bookmarks` | 로그인 유저의 북마크 공고 목록 조회 |
 
 ---
