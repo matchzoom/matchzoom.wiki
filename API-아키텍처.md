@@ -305,4 +305,17 @@ vi.mock('@/shared/api/supabaseFetch', () => ({ supabaseFetch: vi.fn() }));
 
 필수 케이스: **성공 / 401(미인증) / 에러(DB 오류)** 3종 세트.
 
+### 외부 API를 호출하는 BFF 테스트 (`GET /api/job-postings`)
+
+외부 HTTP API(한국장애인고용공단)를 호출하는 라우트는 `vi.stubGlobal`로 전역 `fetch`를 mock한다.
+
+```ts
+vi.stubGlobal(
+  'fetch',
+  vi.fn().mockResolvedValue({ text: () => Promise.resolve(XML_STRING) }),
+);
+```
+
+**주의 — fast-xml-parser 숫자 자동 파싱**: `<salary>2000000</salary>` 같은 숫자형 필드는 파싱 후 `number`로 변환된다. 라우트 내부에서 `item.salary.replace(...)` 호출 시 TypeError가 발생하므로, mock XML은 `<salary>월 2,000,000원</salary>` 형태처럼 숫자로 파싱되지 않는 문자열로 고정한다.
+
 자세한 패턴 → `docs/CRUD_guide.md`
