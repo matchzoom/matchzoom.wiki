@@ -181,6 +181,48 @@ export const PATCH = createAuthorizedRoute<UpdateProfileBody>(
 
 ---
 
+## TanStack Query 초기화 및 서버 프리페치
+
+### QueryClient 초기화 (`shared/providers/query-provider.tsx`)
+
+`QueryClient`는 `useState` 초기화 방식으로 생성한다.
+
+```ts
+// 올바른 방식
+const [queryClient] = useState(() => new QueryClient());
+
+// 금지 — 모듈 레벨 싱글턴
+const queryClient = new QueryClient(); // SSR 환경에서 여러 유저 요청이 동일 인스턴스를 공유해 데이터 오염 발생
+```
+
+### 서버 프리페치 (`HydrationBoundary`)
+
+대시보드처럼 서버에서 데이터를 미리 조회할 수 있는 페이지는 `HydrationBoundary` 패턴을 사용한다.
+클라이언트 훅이 마운트된 뒤 다시 API를 호출하지 않고 서버에서 채운 캐시를 그대로 사용한다.
+
+```ts
+// app/page.tsx (Server Component)
+const queryClient = new QueryClient();
+queryClient.setQueryData(['profile'], profile);
+queryClient.setQueryData(['match-result'], matchResult);
+
+return (
+  <HydrationBoundary state={dehydrate(queryClient)}>
+    <DashboardView />
+  </HydrationBoundary>
+);
+```
+
+**데이터 흐름:**
+```
+서버 → supabaseFetch → setQueryData → dehydrate → HydrationBoundary → 클라이언트 캐시 복원
+```
+
+서버 프리페치 대상이 아닌 데이터(예: job-postings)는 `useSuspenseQuery` 대신 `useQuery`를 사용한다.
+data가 `undefined`일 수 있으므로 호출부에서 `data ?? []` 방어 처리를 반드시 추가한다.
+
+---
+
 ## 유저 정보 (React Query)
 
 Zustand 없음. 유저 정보도 TanStack Query로 관리한다.
