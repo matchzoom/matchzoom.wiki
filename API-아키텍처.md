@@ -76,8 +76,8 @@ Supabase (PostgreSQL)
 | `POST /api/profiles` | 설문 결과 프로필 upsert (`on_conflict=user_id`) |
 | `GET /api/match` | AI 매칭 결과 조회 (`match_results` 테이블) |
 | `POST /api/match` | AI 직업 매칭 생성 → `match_results` upsert |
-| `GET /api/job-postings` | 한국장애인고용공단 채용공고 API 프록시. `regagnName`(주관 센터명) 기반 지역 필터 + 점수 정렬 후 최대 20개 반환. 테스트 계정은 Supabase 미호출 — TEST_PROFILE 직접 주입 |
-| `GET /api/bookmarks` | 로그인 유저의 북마크 공고 목록 조회 |
+| `GET /api/job-postings` | 한국장애인고용공단 채용공고 API 프록시. `regagnName`(주관 센터명) 기반 지역 필터 + 점수 정렬 후 최대 20개 반환. 테스트 계정은 Supabase 미호출 — TEST_PROFILE 직접 주입. 순수 로직(`parseJobItems`, `dedupeItems`, `rankPostings`)은 `features/dashboard/utils/jobPostings.ts`로 분리되어 route와 `app/page.tsx` SSR 프리페치가 공유한다 |
+| `GET /api/bookmarks` | 로그인 유저의 북마크 공고 목록 조회. `posting_url` 고유성(테이블의 `unique (user_id, posting_url)` 제약)을 위해 `detailUrl`에 공고 내용 기반 해시를 fragment(`#hash`)로 부착한다 — 같은 회사의 다른 공고를 각각 북마크할 수 있도록 함. fragment는 브라우저에서만 해석되어 work24 검색 동작에는 영향 없음 |
 
 ---
 
@@ -203,8 +203,9 @@ const queryClient = new QueryClient(); // SSR 환경에서 여러 유저 요청�
 ```ts
 // app/page.tsx (Server Component)
 const queryClient = new QueryClient();
-queryClient.setQueryData(['profile'], profile);
-queryClient.setQueryData(['match-result'], matchResult);
+queryClient.setQueryData(PROFILE_QUERY_KEY, profile);
+queryClient.setQueryData(MATCH_RESULT_QUERY_KEY, matchResult);
+queryClient.setQueryData(JOB_POSTINGS_QUERY_KEY, jobPostings);
 
 return (
   <HydrationBoundary state={dehydrate(queryClient)}>
@@ -215,11 +216,21 @@ return (
 
 **데이터 흐름:**
 ```
-서버 → supabaseFetch → setQueryData → dehydrate → HydrationBoundary → 클라이언트 캐시 복원
+서버 → supabaseFetch + 외부 공고 API(work24) → setQueryData → dehydrate → HydrationBoundary → 클라이언트 캐시 복원
 ```
 
-서버 프리페치 대상이 아닌 데이터(예: job-postings)는 `useSuspenseQuery` 대신 `useQuery`를 사용한다.
-data가 `undefined`일 수 있으므로 호출부에서 `data ?? []` 방어 처리를 반드시 추가한다.
+쿼리키는 각 훅에서 상수로 export해 Server Component·mutation·테스트에서 공유한다:
+
+| 상수 | 정의 파일 |
+|------|-----------|
+| `PROFILE_QUERY_KEY` | `features/profile/hooks/useProfile.ts` |
+| `MATCH_RESULT_QUERY_KEY` | `features/match/hooks/useMatchResult.ts` |
+| `JOB_POSTINGS_QUERY_KEY` | `features/dashboard/hooks/useJobPostings.ts` |
+| `BOOKMARKS_QUERY_KEY` | `features/profile/hooks/useScrapedJobs.ts` |
+
+`app/page.tsx`는 profile/match-result뿐 아니라 `/api/job-postings`에 해당하는 데이터도 서버에서 직접 조회(외부 API + bookmarks 병렬 fetch → `rankPostings`)해서 프리페치한다. 이 경우 클라이언트의 `useJobPostings`는 마운트 직후 네트워크 호출 없이 hydrated 캐시를 그대로 사용한다.
+
+`data ?? []` 방어 처리는 (로그아웃·프로필 미생성 등) 서버 프리페치 분기를 타지 않은 상태에서도 훅이 안전하게 동작하도록 호출부에서 유지한다.
 
 ---
 
