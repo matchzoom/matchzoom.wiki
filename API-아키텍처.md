@@ -42,7 +42,7 @@ Supabase (PostgreSQL)
                    ├→ GET  kapi.kakao.com/v2/user/me    (카카오 유저 프로필)
                    ├→ POST Supabase /rest/v1/users       (upsert)
                    ├→ signSession(userId)                (JWT 서명)
-                   └→ 302 /profile  +  Set-Cookie
+                   └→ 200 HTML + Set-Cookie  →  window.location.replace('/')
 
 3. 이후 요청    →  BFF가 session 쿠키 검증 → userId 추출 → Supabase 쿼리
 ```
@@ -245,6 +245,12 @@ if (!user) return <GuestView />;
 ```
 
 `useCurrentUser` → `GET /api/users/me` → `supabaseFetch` → Supabase users 테이블
+
+### 로그인 후 상태 갱신
+
+카카오 로그인은 콜백에서 200 HTML + JS redirect 방식을 사용한다. `SameSite=Strict` 쿠키가 카카오(크로스사이트) → 콜백 → `/` 리다이렉트 체인에서 전송되지 않는 문제를 방지한다.
+
+테스트 계정 로그인은 `useTestLogin` 성공 시 `queryClient.invalidateQueries({ queryKey: CURRENT_USER_QUERY_KEY })`를 호출해 페이지 리로드 없이 헤더를 즉시 갱신한다.
 
 로그아웃은 `useLogout` 훅을 사용한다. 성공 시 `currentUser` 쿼리 캐시를 즉시 null로 초기화 후 `/`로 이동한다.
 
