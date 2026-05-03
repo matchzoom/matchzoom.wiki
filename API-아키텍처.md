@@ -234,6 +234,30 @@ return (
 
 ---
 
+## 공고 데이터 캐싱 구조
+
+공고 데이터는 두 단계의 서버 캐시로 관리된다.
+
+| 캐시 | 키 | revalidate | 내용 |
+|------|----|------------|------|
+| `getCachedRawItems` | `['job-postings-raw']` | 300초 | 외부 API 원본 공고 목록 (전 유저 공유) |
+| `getCachedRankedPostings` | `['ranked-postings', userId]` | 300초 | userId별 Supabase 조회 + ranking 결과 |
+
+```
+필터 요청 흐름 (캐시 워밍 후)
+BFF → getCachedRankedPostings(userId) [캐시 히트]
+        → applyFilters()
+          → slice(cursor, cursor+12)
+          → 반환
+```
+
+- 첫 요청(페이지 진입)에서 `getCachedRankedPostings`가 Supabase 조회 + ranking 결과를 캐싱
+- 이후 필터 변경 요청은 캐시에서 ranked 목록을 읽어 filter/slice만 실행
+- 두 캐시 모두 revalidate를 300초로 맞춰 외부 공고 갱신 주기와 일치시킴
+- 클라이언트 React Query는 필터 조합별 12개 페이지를 별도로 캐싱 (`staleTime: 5분`)
+
+---
+
 ## 유저 정보 (React Query)
 
 Zustand 없음. 유저 정보도 TanStack Query로 관리한다.
