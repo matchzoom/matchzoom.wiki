@@ -189,11 +189,23 @@ export const PATCH = createAuthorizedRoute<UpdateProfileBody>(
 
 ```ts
 // 올바른 방식
-const [queryClient] = useState(() => new QueryClient());
+const [queryClient] = useState(() =>
+  new QueryClient({
+    defaultOptions: {
+      queries: {
+        throwOnError: true,
+      },
+    },
+  }),
+);
 
 // 금지 — 모듈 레벨 싱글턴
 const queryClient = new QueryClient(); // SSR 환경에서 여러 유저 요청이 동일 인스턴스를 공유해 데이터 오염 발생
 ```
+
+`throwOnError: true`를 전역 기본값으로 설정한다. `useQuery` / `useInfiniteQuery`가 실패하면 에러를 throw해서 가장 가까운 Error Boundary(`error.tsx`)가 자동으로 잡는다. 컴포넌트마다 `isError` 분기를 작성하지 않아도 빈 화면 대신 에러 UI가 노출된다.
+
+`useCurrentUser`는 queryFn 내부에서 에러를 catch해 `null`을 반환하므로 이 설정의 영향을 받지 않는다 (401 미인증이 정상 케이스이기 때문).
 
 ### 서버 프리페치 (`HydrationBoundary`)
 
