@@ -198,3 +198,46 @@
 - `hand_detail ≤ 25`이면 "정밀", "세밀" 표현 금지
 - `physical ≤ 30`이면 "활동적", "활발한" 표현 금지
 - `env_sensitivity ≥ 60`이면 저자극 환경 표현 포함 필수
+
+---
+
+## summary_text 생성 아키텍처 (2차 호출 분리)
+
+메인 프롬프트에서 summary_text를 생성하지 않고, **NCS 직업 API 데이터 기반 전용 2차 OpenAI 호출**로 분리한다.
+
+### 흐름
+
+```
+1차 OpenAI 호출 (matchStrategy)
+  → radar_chart + top3_jobs만 생성
+  → AiMatchCoreSchema로 검증
+
+2차 OpenAI 호출 (buildSummaryText)
+  → top3 직종의 NCS 지식기술태도 키워드를 직접 입력
+  → radar 상위 2축 정보 제공
+  → summary_text 한 문장 생성
+```
+
+### 관련 파일
+
+| 파일 | 역할 |
+|---|---|
+| `features/match/utils/buildSummaryText.ts` | top3 NCS 데이터 → 2차 호출 → summary 생성 |
+| `features/match/api/worknetApi.ts` | Work24 표준직무기술서 API 호출 (24시간 캐시) |
+| `features/match/utils/worknetDataFormatter.ts` | NCS 데이터 → 프롬프트 텍스트 변환 |
+| `shared/types/worknet.ts` | NCS 능력단위 Zod 스키마 |
+
+### NCS 데이터 활용 규칙
+
+- top3에 선정된 직종의 NCS `지식기술태도` 키워드를 **자연어로 변환**하여 summary에 반영
+- NCS 데이터가 없으면 radar 기반 폴백 문장 사용 (하드코딩된 5종)
+- NCS 키워드를 그대로 복사하지 않고 일상어로 변환 (예: "세탁물 분류 능력" → "빨래를 종류별로 가려내는")
+
+### 폴백 조건
+
+| 조건 | 동작 |
+|---|---|
+| top3 직종에 매칭되는 NCS 데이터 있음 | 2차 OpenAI 호출로 summary 생성 |
+| top3 직종에 NCS 데이터 없음 | radar 최고점 축 기반 폴백 문장 |
+| 2차 OpenAI 응답 파싱 실패 | radar 최고점 축 기반 폴백 문장 |
+| worknetApi 호출 자체 실패 | 빈 배열 반환 → 폴백 |
