@@ -223,8 +223,8 @@
 | 파일 | 역할 |
 |---|---|
 | `features/match/utils/buildSummaryText.ts` | top3 NCS 데이터 → 2차 호출 → summary 생성 |
-| `features/match/api/worknetApi.ts` | Work24 표준직무기술서 API 호출 (24시간 캐시) |
-| `features/match/utils/worknetDataFormatter.ts` | NCS 데이터 → 프롬프트 텍스트 변환 |
+| `features/match/api/worknetApi.ts` | Work24 표준직무기술서 API 호출 (5개씩 배치 병렬, 24시간 캐시) |
+
 | `shared/types/worknet.ts` | NCS 능력단위 Zod 스키마 |
 
 ### NCS 데이터 활용 규칙
@@ -239,5 +239,5 @@
 |---|---|
 | top3 직종에 매칭되는 NCS 데이터 있음 | 2차 OpenAI 호출로 summary 생성 |
 | top3 직종에 NCS 데이터 없음 | radar 최고점 축 기반 폴백 문장 |
-| 2차 OpenAI 응답 파싱 실패 | radar 최고점 축 기반 폴백 문장 |
+| 2차 OpenAI 응답 파싱 실패 (마크다운 코드블록 strip 후 재시도 포함) | radar 최고점 축 기반 폴백 문장 |
 | worknetApi 호출 자체 실패 | 빈 배열 반환 → 폴백 |
