@@ -100,14 +100,17 @@ POST /api/auth/test-login
 **인증 레이어**: 진짜 (SESSION_SECRET으로 서명된 JWT)  
 **데이터 레이어**: 완전히 가짜 (Supabase 호출 없음)
 
-### 가짜 데이터 상수 (`shared/utils/testUser.ts`)
+### 가짜 데이터 상수 (`shared/constants/testUser.ts`)
 
 | 상수 | 내용 |
 |------|------|
 | `TEST_USER_ID` | `"0"` |
 | `TEST_USER` | nickname: "테스트 계정", isTestUser: true |
-| `TEST_PROFILE` | 경기도, 지체장애 경증, 사무보조·데이터 입력 선호 |
-| `TEST_MATCH` | 사무보조원 88% / 데이터 입력 사무원 82% / 물품 포장원 65% |
+| `TEST_PROFILE` | 경기도, 지체장애(장애의 정도가 심하지 않음), 같은 일 반복하기·컴퓨터·기기 다루기 선호 |
+| `TEST_MATCH` | 반려동물돌봄 85% / 부품 조립 80% / 제품 검수 보조 78% |
+
+TEST_PROFILE의 모든 필드 값은 실제 서베이 선택지(`features/survey/utils/options.ts`)에 존재하는 값으로 유지한다.
+TEST_MATCH의 `summary_text`와 `top3_jobs`는 실제 NCS API + OpenAI 매칭 파이프라인을 수동 실행한 결과를 반영한다. 하드코딩 스타일로 임의 작성하지 않는다.
 
 ### 인터셉트 적용 라우트
 
